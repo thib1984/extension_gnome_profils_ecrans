@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.profils-ecrans"
+          path="/org/gnome/shell/extensions/profils-ecrans/">
+    <key name="profils" type="s">
+      <default>'[null,null,null,null,null]'</default>
+      <summary>Cinq profils d’écrans au format JSON</summary>
+    </key>
+  </schema>
+</schemalist>

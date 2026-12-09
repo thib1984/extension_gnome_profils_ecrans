@@ -1,0 +1,8 @@
+{
+  "uuid": "profils-ecrans@local",
+  "name": "Profils d’écrans",
+  "description": "Cinq configurations d’écrans nommées, accessibles depuis la barre supérieure.",
+  "shell-version": ["46"],
+  "settings-schema": "org.gnome.shell.extensions.profils-ecrans",
+  "version": 3
+}
