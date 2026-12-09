@@ -4,6 +4,9 @@ Extension pour **GNOME Shell 46**, version détectée sur cette machine.
 Elle utilise directement Mutter, sous Wayland comme sous Xorg, sans `xrandr`
 ni dépendance supplémentaire.
 
+<img width="517" height="506" alt="image" src="https://github.com/user-attachments/assets/94d861a9-8868-4385-ab01-22127cbd7e88" />
+
+
 ## Installation
 
 Depuis un terminal dans votre session GNOME :
