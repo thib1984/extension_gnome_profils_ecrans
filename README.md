@@ -9,10 +9,12 @@ ni dépendance supplémentaire.
 
 ## Installation
 
-Depuis un terminal dans votre session GNOME :
+Depuis un terminal dans votre session GNOME, clonez le repo et lancer l'installation :
 
 ```sh
-cd ~/extension_profils_ecrans
+git clone git@github.com:thib1984/extension_gnome_profils_ecrans.git
+#ou git clone https://github.com/thib1984/extension_gnome_profils_ecrans.git
+cd extension_gnome_profils_ecrans
 sh install.sh
 ```
 
