@@ -10,14 +10,6 @@ for outil in gnome-shell gnome-extensions glib-compile-schemas; do
         exit 1
     fi
 done
-case "$(gnome-shell --version)" in
-    'GNOME Shell 46.'* | 'GNOME Shell 46') ;;
-    *)
-        printf 'Cette extension cible GNOME Shell 46 uniquement.\n' >&2
-        exit 1
-        ;;
-esac
-
 glib-compile-schemas --strict schemas
 gnome-extensions pack --force --out-dir . --extra-source=configurations.js \
     --schema=schemas/org.gnome.shell.extensions.profils-ecrans.gschema.xml .

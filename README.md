@@ -1,6 +1,7 @@
 # Profils d’écrans
 
-Extension pour **GNOME Shell 46**, version détectée sur cette machine.
+Extension développée et vérifiée sur **GNOME Shell 46**. Les versions 47 à 50
+sont aussi déclarées compatibles, sans avoir été vérifiées sur chacune.
 Elle utilise directement Mutter, sous Wayland comme sous Xorg, sans `xrandr`
 ni dépendance supplémentaire.
 
@@ -105,8 +106,8 @@ l’identification des doublons.
 - Après confirmation, GNOME conserve aussi la disposition dans sa configuration
   habituelle. L’extension n’applique aucun profil automatiquement au démarrage
   ou au branchement d’un écran.
-- Le support déclaré se limite à GNOME 46. Ne contournez pas la vérification
-  de version pour une autre version de GNOME.
+- Le support déclaré couvre GNOME 46 à 50. Seule la version 46 a été vérifiée ;
+  les autres versions peuvent comporter des changements d’API ou de Mutter.
 
 ## Vérification
 
