@@ -11,9 +11,11 @@ for outil in gnome-shell gnome-extensions glib-compile-schemas; do
     fi
 done
 glib-compile-schemas --strict schemas
-gnome-extensions pack --force --out-dir . --extra-source=configurations.js \
+mkdir -p dist
+gnome-extensions pack --force --out-dir dist --extra-source=configurations.js \
+    --extra-source=informations.js \
     --schema=schemas/org.gnome.shell.extensions.profils-ecrans.gschema.xml .
-gnome-extensions install --force "./$uuid.shell-extension.zip"
+gnome-extensions install --force "dist/$uuid.shell-extension.zip"
 
 printf '\nExtension installée pour cet utilisateur. Aucun profil effacé.\n'
 printf 'Fermez puis rouvrez votre session GNOME, puis exécutez :\n'

@@ -1,4 +1,4 @@
-# Profils d’écrans
+# Profils de configuration d’écrans
 
 Extension développée et vérifiée sur **GNOME Shell 46**. Les versions 47 à 50
 sont aussi déclarées compatibles, sans avoir été vérifiées sur chacune.
@@ -10,16 +10,16 @@ ni dépendance supplémentaire.
 
 ## Installation
 
-Depuis un terminal dans votre session GNOME, clonez le repo et lancer l'installation :
+Depuis un terminal dans votre session GNOME, clonez le dépôt puis lancez
+l'installation :
 
 ```sh
-git clone git@github.com:thib1984/extension_gnome_profils_ecrans.git
-#ou git clone https://github.com/thib1984/extension_gnome_profils_ecrans.git
+git clone https://github.com/thib1984/extension_gnome_profils_ecrans.git
 cd extension_gnome_profils_ecrans
-sh install.sh
+./install.sh
 ```
 
-Le script crée le paquet `profils-ecrans@local.shell-extension.zip`, puis
+Le script crée le paquet `dist/profils-ecrans@local.shell-extension.zip`, puis
 l’installe uniquement pour votre utilisateur dans
 `~/.local/share/gnome-shell/extensions/profils-ecrans@local/`.
 Il ne modifie ni vos écrans ni vos profils et ne demande pas `sudo`.
@@ -36,9 +36,22 @@ gnome-extensions enable profils-ecrans@local
 Si toutes les extensions utilisateur sont désactivées, réactivez leur
 interrupteur général dans l’application **Extensions**.
 
+### Mise à jour
+
+Depuis le dossier du dépôt :
+
+```sh
+git pull
+./install.sh
+```
+
+Fermez puis rouvrez votre session et réactivez l'extension si nécessaire.
+
 ## Utilisation
 
 Une icône d’écran apparaît dans la barre supérieure.
+Survolez-la pour afficher le nom de l'extension ; la dernière entrée du menu
+affiche sa version et ouvre le dépôt GitHub.
 
 1. Réglez vos écrans dans **Paramètres → Écrans**. Le menu propose un raccourci.
 2. Ouvrez un des cinq emplacements, puis **Sauvegarder la configuration actuelle…**.
@@ -116,6 +129,7 @@ Les contrôles utilisent GJS, déjà fourni avec GNOME :
 ```sh
 gjs -m tests.js
 gjs -m tests.js --live
+node tests-informations.cjs
 ```
 
 La seconde commande lit vos écrans et demande à Mutter de **vérifier seulement**

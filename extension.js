@@ -10,6 +10,8 @@ import * as ModalDialog from 'resource:///org/gnome/shell/ui/modalDialog.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
+import {ajouterInfobulle, ajouterVersion} from './informations.js';
+
 import {
     appelerMutter, capturerConfiguration, decoderProfils, decrireConfiguration, lireEmpreintes,
     preparerConfiguration, SIGNATURE_APPLICATION,
@@ -21,12 +23,13 @@ export default class ProfilsEcrans extends Extension {
         this._occupe = false;
         this._annulation = new Gio.Cancellable();
         this._settings = this.getSettings();
-        this._bouton = new PanelMenu.Button(0.0, 'Profils d’écrans');
+        this._bouton = new PanelMenu.Button(0.0, this.metadata.name);
         this._bouton.add_child(new St.Icon({
             icon_name: 'video-display-symbolic',
             style_class: 'system-status-icon',
         }));
         Main.panel.addToStatusArea(this.uuid, this._bouton);
+        ajouterInfobulle(this, this._bouton);
         this._signal = this._settings.connect('changed::profils', () => this._actualiserMenu());
         this._actualiserMenu();
     }
@@ -98,6 +101,7 @@ export default class ProfilsEcrans extends Extension {
         this._bouton.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
         this._bouton.menu.addAction('Informations sur les écrans…', () => this._afficherInformations());
         this._bouton.menu.addSettingsAction('Paramètres des écrans', 'gnome-display-panel.desktop');
+        ajouterVersion(this, this._bouton.menu);
     }
 
     _afficherInformations(profil = null) {
