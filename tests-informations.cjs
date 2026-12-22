@@ -10,7 +10,14 @@ const signaux = {};
 const elements = [];
 let infobulle;
 let adresse;
-let erreur;
+const erreurs = new Map();
+const extensionInfo = {
+    metadata,
+    _definirErreur(cle, message) {
+        if (message) erreurs.set(cle, message);
+        else erreurs.delete(cle);
+    },
+};
 const contexte = {
     St: {Label: class {
         constructor(options) { Object.assign(this, options); infobulle = this; }
@@ -26,7 +33,6 @@ const contexte = {
             addChrome() {},
             findMonitorForActor: () => ({x: 0, y: 0, width: 100, height: 100}),
         },
-        notifyError: (titre, message) => { erreur = [titre, message]; },
     },
     Gio: {AppInfo: {launch_default_for_uri: url => { adresse = url; }}},
     PopupMenu: {PopupSeparatorMenuItem: class {}},
@@ -61,13 +67,19 @@ signaux['notify::hover']();
 assert.equal(infobulle.visible, false);
 signaux.destroy();
 assert.equal(infobulle.detruite, true);
-contexte.ajouterVersion({metadata}, menu);
+contexte.ajouterVersion(extensionInfo, menu);
 assert.equal(elements.at(-1).label, `Version ${metadata.version} — GitHub`);
 elements.at(-1).action();
 assert.equal(adresse, metadata.url);
 contexte.Gio.AppInfo.launch_default_for_uri = () => { throw new Error('Navigateur indisponible'); };
 elements.at(-1).action();
-assert.deepEqual(erreur, [metadata.name, 'Navigateur indisponible']);
+assert.equal(erreurs.get('github'), 'Navigateur indisponible');
+contexte.Gio.AppInfo.launch_default_for_uri = () => false;
+elements.at(-1).action();
+assert.equal(erreurs.get('github'), 'Impossible d’ouvrir le dépôt GitHub.');
+contexte.Gio.AppInfo.launch_default_for_uri = () => {};
+elements.at(-1).action();
+assert.equal(erreurs.has('github'), false);
 
 contexte.Extension = class {};
 contexte.PopupMenu.PopupSubMenuMenuItem = class {
@@ -77,8 +89,20 @@ contexte.PopupMenu.PopupSubMenuMenuItem = class {
     }
 };
 contexte.PopupMenu.PopupMenuItem = class {
+    constructor(label) {
+        this.label = {text: label};
+        this.label.clutter_text = {
+            set_line_wrap() {}, set_line_wrap_mode() {}, set_ellipsize() {},
+            set_markup: texte => {
+                this.label.markup = texte;
+                this.label.text = texte.replace(/<[^>]+>/g, '');
+            },
+        };
+    }
     setSensitive() {}
 };
+contexte.Pango = {WrapMode: {WORD_CHAR: 1}, EllipsizeMode: {NONE: 0}};
+contexte.GLib = {markup_escape_text: texte => texte.replaceAll('&', '&amp;').replaceAll('<', '&lt;')};
 const extensionSource = fs.readFileSync('extension.js', 'utf8')
     .replace(/^import [\s\S]*?;\n/gm, '')
     .replace('export default class ProfilsEcrans', 'globalThis.ProfilsEcrans = class ProfilsEcrans');
@@ -96,6 +120,35 @@ extension._lireProfils = () => Array(5).fill(null);
 extension._actualiserMenu();
 assert.equal(extension._bouton.menu.elements.at(-1).label, `Version ${metadata.version} — GitHub`);
 extension._lireProfils = () => { throw new Error('Profils illisibles'); };
-extension._signaler = () => {};
 extension._actualiserMenu();
+assert.match(extension._statut.label.text, /✕ Profils illisibles/);
 assert.equal(extension._bouton.menu.elements.at(-1).label, `Version ${metadata.version} — GitHub`);
+extension._definirErreur('autre', 'Autre erreur');
+extension._lireProfils = () => Array(5).fill(null);
+extension._actualiserMenu();
+assert.equal(extension._statut.label.text, '✕ Autre erreur');
+extension._definirErreur('html', '<écran & câble>');
+assert.match(extension._statut.label.markup, /&lt;écran &amp; câble>/);
+extension._definirErreur('html', null);
+extension._definirErreur('autre', null);
+assert.equal(extension._statut.label.text, '✓ Aucune erreur connue');
+
+(async () => {
+    extension._actif = true;
+    extension._annulation = {is_cancelled: () => false};
+    await extension._executer(async () => { throw new Error('Écran indisponible'); }, 'appliquer:0');
+    await extension._executer(async () => {}, 'informations');
+    assert.match(extension._statut.label.text, /Écran indisponible/);
+    await extension._executer(async () => {}, 'appliquer:0');
+    assert.equal(extension._statut.label.text, '✓ Aucune erreur connue');
+    contexte.lireEmpreintes = async (_etat, _profil, _annulation, avertir) => {
+        avertir('EDID indisponible');
+        return new Map();
+    };
+    await extension._lireEmpreintes([], null, extension._annulation, false, 'appliquer:0');
+    contexte.lireEmpreintes = async () => new Map();
+    await extension._lireEmpreintes([], null, extension._annulation, false, 'informations');
+    assert.match(extension._statut.label.text, /EDID indisponible/);
+    await extension._lireEmpreintes([], null, extension._annulation, false, 'appliquer:0');
+    assert.equal(extension._statut.label.text, '✓ Aucune erreur connue');
+})().catch(erreur => { console.error(erreur); process.exitCode = 1; });

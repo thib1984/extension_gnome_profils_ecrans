@@ -21,6 +21,7 @@ export default class ProfilsEcrans extends Extension {
     enable() {
         this._actif = true;
         this._occupe = false;
+        this._erreurs = new Map();
         this._annulation = new Gio.Cancellable();
         this._settings = this.getSettings();
         this._bouton = new PanelMenu.Button(0.0, this.metadata.name);
@@ -54,20 +55,41 @@ export default class ProfilsEcrans extends Extension {
             throw new Error('Impossible d’enregistrer les profils dans GSettings.');
     }
 
-    _signaler(erreur) {
-        console.error(`[${this.uuid}] ${erreur.stack ?? erreur}`);
-        Main.notifyError('Profils d’écrans', erreur.message);
+    _definirErreur(cle, message) {
+        this._erreurs ??= new Map();
+        if (message)
+            this._erreurs.set(cle, message);
+        else
+            this._erreurs.delete(cle);
+        this._actualiserStatut();
     }
 
-    _lireEmpreintes(etat, profil, annulation, tous = false) {
-        return lireEmpreintes(etat, profil, annulation, message => {
+    _actualiserStatut() {
+        if (this._statut)
+            this._statut.label.clutter_text.set_markup(this._erreurs.size
+                ? [...this._erreurs.values()].map(texte =>
+                    `<span foreground="#e01b24">✕</span> ${GLib.markup_escape_text(texte, -1)}`).join('\n')
+                : '✓ Aucune erreur connue');
+    }
+
+    _signaler(erreur, cle) {
+        console.error(`[${this.uuid}] ${erreur.stack ?? erreur}`);
+        this._definirErreur(cle, erreur.message);
+    }
+
+    async _lireEmpreintes(etat, profil, annulation, tous = false, cle = 'edid') {
+        let avertissement = null;
+        const resultat = await lireEmpreintes(etat, profil, annulation, message => {
             console.warn(`[${this.uuid}] ${message}`);
-            if (this._actif && !annulation.is_cancelled())
-                Main.notify('Profils d’écrans', message);
+            avertissement = message;
         }, tous);
+        if (this._actif && !annulation.is_cancelled())
+            this._definirErreur(`edid:${cle}`, avertissement);
+        return resultat;
     }
 
     _actualiserMenu() {
+        this._statut = null;
         this._bouton.menu.removeAll();
         try {
             this._lireProfils().forEach((profil, index) => {
@@ -78,13 +100,14 @@ export default class ProfilsEcrans extends Extension {
                     entree.menu.addAction('Appliquer…', () =>
                         this._executer(async annulation => {
                             const etat = await appelerMutter('GetCurrentState', null, annulation);
-                            const empreintes = await this._lireEmpreintes(etat, profil, annulation);
+                            const empreintes = await this._lireEmpreintes(etat, profil, annulation,
+                                false, `appliquer:${index}`);
                             if (!this._actif || annulation.is_cancelled())
                                 return;
                             await appelerMutter('ApplyMonitorsConfig',
                                 new GLib.Variant(SIGNATURE_APPLICATION,
                                     preparerConfiguration(profil, etat, empreintes)), annulation);
-                        }));
+                        }, `appliquer:${index}`));
                     entree.menu.addAction('Renommer…', () => this._demanderNom(index, false));
                     entree.menu.addAction('Détails du profil…', () => this._afficherInformations(profil));
                 }
@@ -92,15 +115,22 @@ export default class ProfilsEcrans extends Extension {
                     'Sauvegarder la configuration actuelle…',
                 () => this._demanderNom(index, true));
             });
+            this._definirErreur('profils', null);
         } catch (erreur) {
-            const entree = new PopupMenu.PopupMenuItem('Profils illisibles — voir notification');
+            const entree = new PopupMenu.PopupMenuItem('Profils illisibles');
             entree.setSensitive(false);
             this._bouton.menu.addMenuItem(entree);
-            this._signaler(erreur);
+            this._signaler(erreur, 'profils');
         }
         this._bouton.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
         this._bouton.menu.addAction('Informations sur les écrans…', () => this._afficherInformations());
         this._bouton.menu.addSettingsAction('Paramètres des écrans', 'gnome-display-panel.desktop');
+        this._statut = new PopupMenu.PopupMenuItem('', {reactive: false, can_focus: false});
+        this._statut.label.clutter_text.set_line_wrap(true);
+        this._statut.label.clutter_text.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR);
+        this._statut.label.clutter_text.set_ellipsize(Pango.EllipsizeMode.NONE);
+        this._bouton.menu.addMenuItem(this._statut);
+        this._actualiserStatut();
         ajouterVersion(this, this._bouton.menu);
     }
 
@@ -115,7 +145,8 @@ export default class ProfilsEcrans extends Extension {
                     decrireConfiguration(profil);
             } else {
                 const etat = await appelerMutter('GetCurrentState', null, annulation);
-                const empreintes = await this._lireEmpreintes(etat, null, annulation, true);
+                const empreintes = await this._lireEmpreintes(etat, null, annulation, true,
+                    'informations');
                 const configuration = capturerConfiguration('Configuration actuelle', etat, empreintes);
                 const actifs = new Set(configuration.logiques.flatMap(logique =>
                     logique.ecrans.map(ecran => ecran.identite[0])));
@@ -166,24 +197,29 @@ export default class ProfilsEcrans extends Extension {
                 dialogue.destroy();
                 throw new Error('Impossible d’ouvrir les informations des écrans.');
             }
-        });
+        }, profil ? `details:${profil.nom}` : 'informations');
     }
 
-    async _executer(action) {
+    async _executer(action, cle) {
         if (this._occupe) {
-            Main.notify('Profils d’écrans', 'Une opération est déjà en cours.');
+            this._definirErreur('occupe', 'Une opération est déjà en cours.');
             return;
         }
         this._occupe = true;
         const annulation = this._annulation;
         try {
             await action(annulation);
+            if (!annulation.is_cancelled() && this._actif)
+                this._definirErreur(cle, null);
         } catch (erreur) {
             if (!annulation.is_cancelled() && this._actif)
-                this._signaler(erreur);
+                this._signaler(erreur, cle);
         } finally {
-            if (this._annulation === annulation)
+            if (this._annulation === annulation) {
                 this._occupe = false;
+                if (this._actif)
+                    this._definirErreur('occupe', null);
+            }
         }
     }
 
@@ -216,18 +252,26 @@ export default class ProfilsEcrans extends Extension {
             });
             saisie.clutter_text.set_max_length(60);
             dialogue.contentLayout.add_child(saisie);
+            const erreurNom = new St.Label({
+                text: 'Saisissez un nom non vide.',
+                visible: false,
+            });
+            dialogue.contentLayout.add_child(erreurNom);
             const enregistrer = () => {
                 const nom = saisie.get_text().trim();
                 if (!nom) {
-                    Main.notifyError('Profils d’écrans', 'Saisissez un nom non vide.');
+                    erreurNom.show();
+                    this._definirErreur(`nom:${index}`, 'Saisissez un nom non vide.');
                     return;
                 }
+                this._definirErreur(`nom:${index}`, null);
                 dialogue.close();
                 this._executer(async annulation => {
                     let nouveau;
                     if (capturer) {
                         const etat = await appelerMutter('GetCurrentState', null, annulation);
-                        const empreintes = await this._lireEmpreintes(etat, null, annulation);
+                        const empreintes = await this._lireEmpreintes(etat, null, annulation,
+                            false, `enregistrer:${index}`);
                         nouveau = capturerConfiguration(nom, etat, empreintes);
                     } else {
                         nouveau = {...profil, nom};
@@ -238,7 +282,7 @@ export default class ProfilsEcrans extends Extension {
                     profils[index] = nouveau;
                     this._ecrireProfils(profils);
                     Main.notify('Profils d’écrans', `« ${nom} » enregistré.`);
-                });
+                }, `enregistrer:${index}`);
             };
             dialogue.setButtons([
                 {label: 'Annuler', key: Clutter.KEY_Escape, action: () => dialogue.close()},
@@ -250,6 +294,6 @@ export default class ProfilsEcrans extends Extension {
                 dialogue.destroy();
                 throw new Error('Impossible d’ouvrir la fenêtre de saisie.');
             }
-        });
+        }, `saisie:${index}`);
     }
 }
